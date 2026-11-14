@@ -58,6 +58,26 @@ model CustomerStatusHistory {
   @@map("customer_status_history")
 }
 
+model IdempotencyRecord {
+  id             String            @id @default(uuid()) @db.Uuid
+  scope          String            @db.VarChar(200)
+  idempotencyKey String            @map("idempotency_key") @db.VarChar(255)
+  requestHash    String            @map("request_hash") @db.Char(64)
+  status         IdempotencyStatus @default(PROCESSING)
+
+  responseStatus Int?              @map("response_status") @db.SmallInt
+  responseBody   Json?             @map("response_body") @db.JsonB
+
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt    DateTime?         @map("completed_at") @db.Timestamptz(6)
+  expiresAt      DateTime          @map("expires_at") @db.Timestamptz(6)
+
+  @@unique([scope, idempotencyKey], map: "uq_idempotency_scope_key")
+  @@index([expiresAt], map: "idx_idempotency_expires_at")
+  @@map("idempotency_records")
+}
+
 enum CustomerStatus {
   PENDING_VERIFICATION
   ACTIVE
@@ -68,4 +88,9 @@ enum CustomerStatus {
 enum ContactType {
   EMAIL
   PHONE
+}
+
+enum IdempotencyStatus {
+  PROCESSING
+  COMPLETED
 }
