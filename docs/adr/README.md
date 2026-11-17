@@ -20,6 +20,7 @@ ADRs provide a historical record of why architectural decisions were made and he
 | [006](006-correlation-id-propagation.md) | Correlation ID Propagation and Validation | Accepted | 2026-11-04 |
 | [007](007-structured-logging.md) | Structured Logging with Pino | Accepted | 2026-11-05 |
 | [008](008-idempotency-strategy.md) | Idempotency Strategy | Accepted | 2026-11-14 |
+| [009](009-transactional-outbox-pattern.md) | Transactional Outbox Pattern | Accepted | 2026-11-17 |
 
 ## Process
 

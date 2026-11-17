@@ -1,4 +1,3 @@
-
 datasource db {
   provider = "postgresql"
 }
@@ -37,20 +36,20 @@ model CustomerContact {
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
 
-  @@index([customerId])
   @@unique([type, normalizedValue])
+  @@index([customerId])
   @@map("customer_contacts")
 }
 
 model CustomerStatusHistory {
-  id             String         @id @default(uuid()) @db.Uuid
-  customerId     String         @map("customer_id") @db.Uuid
+  id             String          @id @default(uuid()) @db.Uuid
+  customerId     String          @map("customer_id") @db.Uuid
   previousStatus CustomerStatus? @map("previous_status")
-  newStatus      CustomerStatus @map("new_status")
-  reasonCode     String?        @map("reason_code") @db.VarChar(100)
-  actorType      String         @map("actor_type") @db.VarChar(30)
-  actorId        String?        @map("actor_id") @db.VarChar(100)
-  createdAt      DateTime       @default(now()) @map("created_at") @db.Timestamptz(6)
+  newStatus      CustomerStatus  @map("new_status")
+  reasonCode     String?         @map("reason_code") @db.VarChar(100)
+  actorType      String          @map("actor_type") @db.VarChar(30)
+  actorId        String?         @map("actor_id") @db.VarChar(100)
+  createdAt      DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
 
   customer Customer @relation(fields: [customerId], references: [id], onDelete: Restrict)
 
@@ -65,17 +64,43 @@ model IdempotencyRecord {
   requestHash    String            @map("request_hash") @db.Char(64)
   status         IdempotencyStatus @default(PROCESSING)
 
-  responseStatus Int?              @map("response_status") @db.SmallInt
-  responseBody   Json?             @map("response_body") @db.JsonB
+  responseStatus Int?  @map("response_status") @db.SmallInt
+  responseBody   Json? @map("response_body") @db.JsonB
 
-  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
-  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
-  completedAt    DateTime?         @map("completed_at") @db.Timestamptz(6)
-  expiresAt      DateTime          @map("expires_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  expiresAt   DateTime  @map("expires_at") @db.Timestamptz(6)
 
   @@unique([scope, idempotencyKey], map: "uq_idempotency_scope_key")
   @@index([expiresAt], map: "idx_idempotency_expires_at")
   @@map("idempotency_records")
+}
+
+model OutboxEvent {
+  id            String       @id @default(uuid()) @db.Uuid
+  aggregateId   String       @map("aggregate_id") @db.VarChar(100)
+  aggregateType String       @map("aggregate_type") @db.VarChar(100)
+  eventType     String       @map("event_type") @db.VarChar(150)
+  eventVersion  Int          @default(1) @map("event_version")
+  payload       Json         @db.JsonB
+  metadata      Json?        @db.JsonB
+  status        OutboxStatus @default(PENDING)
+
+  attemptCount Int       @default(0) @map("attempt_count")
+  nextRetryAt  DateTime? @default(now()) @map("next_retry_at") @db.Timestamptz(6)
+  lastError    String?   @map("last_error") @db.Text
+
+  lockedBy    String?   @map("locked_by") @db.VarChar(100)
+  lockedUntil DateTime? @map("locked_until") @db.Timestamptz(6)
+
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status, nextRetryAt, createdAt], map: "idx_outbox_status_retry_created")
+  @@index([aggregateType, aggregateId, createdAt], map: "idx_outbox_aggregate")
+  @@map("outbox_events")
 }
 
 enum CustomerStatus {
@@ -93,4 +118,10 @@ enum ContactType {
 enum IdempotencyStatus {
   PROCESSING
   COMPLETED
+}
+
+enum OutboxStatus {
+  PENDING
+  PUBLISHED
+  DEAD
 }
