@@ -12,8 +12,10 @@ import {
   registerTopologyRecovery,
   setupTopology,
 } from "./lib/rabbitmq/index.js";
+import { OutboxWorker } from "./workers/outbox-worker.js";
 
 let server: Server | undefined;
+let outboxWorker: OutboxWorker | undefined;
 let isShuttingDown = false;
 
 async function startServer(): Promise<void> {
@@ -32,6 +34,15 @@ async function startServer(): Promise<void> {
   }
 
   await setupTopology();
+
+  if (isShuttingDown) {
+    throw new Error("Application is shutting down");
+  }
+
+  const worker = new OutboxWorker();
+  outboxWorker = worker;
+
+  await worker.start();
 
   if (isShuttingDown) {
     throw new Error("Application is shutting down");
@@ -57,6 +68,17 @@ async function startServer(): Promise<void> {
 
 async function cleanup(): Promise<void> {
   const cleanupTasks = [
+    {
+      name: "Outbox worker",
+      execute: async () => {
+        if (!outboxWorker) return;
+
+        const worker = outboxWorker;
+        outboxWorker = undefined;
+
+        await worker.stop();
+      },
+    },
     {
       name: "HTTP server",
       execute: async () => {
@@ -92,23 +114,23 @@ async function cleanup(): Promise<void> {
     },
   ];
 
-  const results = await Promise.allSettled(
-    cleanupTasks.map(async (task) => {
-      try {
-        await task.execute();
-        logger.info({ msg: "Cleanup completed", task: task.name });
-      } catch (error) {
-        logger.error({
-          msg: "Cleanup failed",
-          task: task.name,
-          err: error,
-        });
-        throw error;
-      }
-    })
-  );
+  let hasError = false;
 
-  if (results.some((result) => result.status === "rejected")) {
+  for (const task of cleanupTasks) {
+    try {
+      await task.execute();
+      logger.info({ msg: "Cleanup completed", task: task.name });
+    } catch (error) {
+      hasError = true;
+      logger.error({
+        msg: "Cleanup failed",
+        task: task.name,
+        err: error,
+      });
+    }
+  }
+
+  if (hasError) {
     process.exitCode = 1;
   }
 }
