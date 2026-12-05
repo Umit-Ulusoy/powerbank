@@ -1,8 +1,8 @@
 
-import { Prisma } from "../generated/prisma/client.js";
-import type { OutboxEvent } from "../generated/prisma/client.js";
-import { getCorrelationId } from "../lib/request-context.js";
-import { prisma } from "../lib/prisma.js";
+import { Prisma } from "@/generated/prisma/client.js";
+import type { OutboxEvent } from "@/generated/prisma/client.js";
+import { getCorrelationId } from "@lib/request-context.js";
+import { prisma } from "@lib/prisma.js";
 
 const MAX_ERROR_MESSAGE_LENGTH = 2000;
 

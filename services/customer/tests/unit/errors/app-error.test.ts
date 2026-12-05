@@ -1,7 +1,7 @@
 
 import { describe, expect, it } from "vitest";
 
-import { AppError } from "../../../src/errors/app-error.js";
+import { AppError } from "@errors/app-error.js";
 
 describe("AppError", () => {
   describe("constructor", () => {

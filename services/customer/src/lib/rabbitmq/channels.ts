@@ -5,7 +5,7 @@ import type {
   Connection,
 } from "amqplib/callback_api";
 
-import { connectionManager } from "./connection.js";
+import { connectionManager } from "@lib/rabbitmq/connection.js";
 
 type ChannelCreation<T extends Channel> = {
   channel: T;

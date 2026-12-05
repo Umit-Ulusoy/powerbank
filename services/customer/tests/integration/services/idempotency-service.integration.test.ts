@@ -9,11 +9,11 @@ import {
   it,
 } from "vitest";
 
-import { prisma } from "../../../src/lib/prisma.js";
+import { prisma } from "@lib/prisma.js";
 import {
   executeIdempotently,
   IdempotencyKeyReuseError,
-} from "../../../src/services/idempotency.service.js";
+} from "@services/idempotency-service.js";
 
 const testRunId = randomUUID();
 const scopePrefix = `integration:${testRunId}`;

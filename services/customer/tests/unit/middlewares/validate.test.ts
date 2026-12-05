@@ -3,7 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import { z } from "zod";
 import { describe, expect, it, vi } from "vitest";
 
-import { validate } from "../../../src/middlewares/validate.js";
+import { validate } from "@middlewares/validate.js";
 
 describe("validate middleware", () => {
   const createRequest = (body: unknown = {}, query: unknown = {}) =>

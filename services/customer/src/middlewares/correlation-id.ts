@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { RequestHandler } from "express";
 
-import { requestContext } from "../lib/request-context.js";
+import { requestContext } from "@lib/request-context.js";
 
 const CORRELATION_ID_HEADER = "x-correlation-id";
 const CORRELATION_ID_PATTERN = /^[a-zA-Z0-9._:-]{1,128}$/;

@@ -2,8 +2,8 @@ import { EventEmitter } from "node:events";
 import type { Request, Response } from "express";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { requestLoggerMiddleware } from "../../../src/middlewares/request-logger.js";
-import { logger } from "../../../src/lib/logger.js";
+import { requestLoggerMiddleware } from "@middlewares/request-logger.js";
+import { logger } from "@lib/logger.js";
 
 vi.mock("../../../src/lib/logger.js", () => ({
   logger: {

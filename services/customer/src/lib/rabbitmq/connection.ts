@@ -1,7 +1,7 @@
 
 import { connect, type Connection } from "amqplib/callback_api";
 
-import { env } from "../../config/env.js";
+import { env } from "@config/env.js";
 
 type TopologySetupCallback = (connection: Connection) => Promise<void>;
 

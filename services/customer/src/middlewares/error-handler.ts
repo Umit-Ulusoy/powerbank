@@ -1,9 +1,9 @@
 import type { ErrorRequestHandler } from "express";
 import { z, ZodError } from "zod";
 
-import { AppError } from "../errors/app-error.js";
-import { logger } from "../lib/logger.js";
-import { errorResponse } from "../http/api-response.js";
+import { AppError } from "@errors/app-error.js";
+import { logger } from "@lib/logger.js";
+import { errorResponse } from "@http/api-response.js";
 
 const errorHandler: ErrorRequestHandler = (
   err,

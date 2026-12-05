@@ -2,17 +2,17 @@
 import "dotenv/config";
 import { createServer, type Server } from "node:http";
 
-import app from "./app.js";
-import { env } from "./config/env.js";
-import { logger } from "./lib/logger.js";
-import { prisma } from "./lib/prisma.js";
+import app from "@/app.js";
+import { env } from "@config/env.js";
+import { logger } from "@lib/logger.js";
+import { prisma } from "@lib/prisma.js";
 import {
   channelManager,
   connectionManager,
   registerTopologyRecovery,
   setupTopology,
-} from "./lib/rabbitmq/index.js";
-import { OutboxWorker } from "./workers/outbox-worker.js";
+} from "@lib/rabbitmq/index.js";
+import { OutboxWorker } from "@workers/outbox-worker.js";
 
 let server: Server | undefined;
 let outboxWorker: OutboxWorker | undefined;

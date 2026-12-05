@@ -1,8 +1,8 @@
 import type { Request, Response } from "express";
 import { describe, expect, it, vi } from "vitest";
 
-import { getCorrelationId } from "../../../src/lib/request-context.js";
-import { correlationIdMiddleware } from "../../../src/middlewares/correlation-id.js";
+import { getCorrelationId } from "@lib/request-context.js";
+import { correlationIdMiddleware } from "@middlewares/correlation-id.js";
 
 function createMocks(incomingCorrelationId?: string) {
   const req = {

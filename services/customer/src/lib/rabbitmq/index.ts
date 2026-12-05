@@ -1,3 +1,3 @@
-export { connectionManager } from "./connection.js";
-export { channelManager } from "./channels.js";
-export { setupTopology, registerTopologyRecovery } from "./topology.js";
+export { connectionManager } from "@lib/rabbitmq/connection.js";
+export { channelManager } from "@lib/rabbitmq/channels.js";
+export { setupTopology, registerTopologyRecovery } from "@lib/rabbitmq/topology.js";

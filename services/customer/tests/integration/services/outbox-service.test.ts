@@ -1,8 +1,8 @@
 
 import { randomUUID } from "node:crypto";
 import { afterEach, describe, expect, it } from "vitest";
-import { prisma } from "../../../src/lib/prisma.js";
-import { saveOutboxEvent } from "../../../src/services/outbox-service.js";
+import { prisma } from "@lib/prisma.js";
+import { saveOutboxEvent } from "@services/outbox-service.js";
 
 const createdEventIds: string[] = [];
 

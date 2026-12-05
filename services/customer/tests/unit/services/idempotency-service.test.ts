@@ -1,15 +1,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Prisma } from "../../../src/generated/prisma/client.js";
-import { prisma } from "../../../src/lib/prisma.js";
+import { Prisma } from "@/generated/prisma/client.js";
+import { prisma } from "@lib/prisma.js";
 
 import {
   executeIdempotently,
   IdempotencyKeyReuseError,
   IdempotencyRequestInProgressError,
-} from "../../../src/services/idempotency.service.js";
+} from "@services/idempotency-service.js";
 
-vi.mock("../../../src/lib/prisma.js", () => ({
+vi.mock("@lib/prisma.js", () => ({
   prisma: {
     $transaction: vi.fn(),
     idempotencyRecord: {

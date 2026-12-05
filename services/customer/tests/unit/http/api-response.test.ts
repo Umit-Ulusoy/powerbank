@@ -1,11 +1,11 @@
 
 import { describe, expect, it } from "vitest";
 
-import { requestContext } from "../../../src/lib/request-context.js";
+import { requestContext } from "@lib/request-context.js";
 import {
   errorResponse,
   successResponse,
-} from "../../../src/http/api-response.js";
+} from "@http/api-response.js";
 
 describe("successResponse", () => {
   it("should create a basic success response", () => {

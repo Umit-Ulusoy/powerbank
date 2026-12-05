@@ -1,6 +1,6 @@
 import type { RequestHandler } from "express";
 
-import { logger } from "../lib/logger.js";
+import { logger } from "@lib/logger.js";
 
 export const requestLoggerMiddleware: RequestHandler = (req, res, next) => {
   const startTime = performance.now();

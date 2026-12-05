@@ -10,12 +10,12 @@ import {
 } from "vitest";
 import { EventEmitter } from "node:events";
 import type { ConfirmChannel } from "amqplib/callback_api";
-import type { OutboxEvent } from "../../../src/generated/prisma/client.js";
+import type { OutboxEvent } from "@/generated/prisma/client.js";
 
-import { OutboxWorker } from "../../../src/workers/outbox-worker.js";
-import * as outboxService from "../../../src/services/outbox-service.js";
-import { channelManager } from "../../../src/lib/rabbitmq/channels.js";
-import { env } from "../../../src/config/env.js";
+import { OutboxWorker } from "@workers/outbox-worker.js";
+import * as outboxService from "@services/outbox-service.js";
+import { channelManager } from "@lib/rabbitmq/channels.js";
+import { env } from "@config/env.js";
 
 vi.mock("../../../src/services/outbox-service.js");
 

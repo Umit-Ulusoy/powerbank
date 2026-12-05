@@ -3,9 +3,9 @@ import express, {
   type ErrorRequestHandler,
 } from "express";
 
-import { logger } from "./lib/logger.js";
-import { correlationIdMiddleware } from "./middlewares/correlation-id.js";
-import { requestLoggerMiddleware } from "./middlewares/request-logger.js";
+import { logger } from "@lib/logger.js";
+import { correlationIdMiddleware } from "@middlewares/correlation-id.js";
+import { requestLoggerMiddleware } from "@middlewares/request-logger.js";
 
 const app = express();
 

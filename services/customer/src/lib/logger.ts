@@ -1,7 +1,7 @@
 import pino from "pino";
 
-import { env } from "../config/env.js";
-import { getCorrelationId } from "./request-context.js";
+import { env } from "@config/env.js";
+import { getCorrelationId } from "@lib/request-context.js";
 
 const transport =
   env.NODE_ENV === "development"

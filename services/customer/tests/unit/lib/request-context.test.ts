@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   getCorrelationId,
   requestContext,
-} from "../../../src/lib/request-context.js";
+} from "@lib/request-context.js";
 
 describe("Request Context", () => {
   describe("getCorrelationId", () => {

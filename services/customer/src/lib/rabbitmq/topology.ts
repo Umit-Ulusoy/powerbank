@@ -1,9 +1,9 @@
 
 import type { Channel, Connection } from "amqplib/callback_api";
 
-import { env } from "../../config/env.js";
-import { channelManager } from "./channels.js";
-import { connectionManager } from "./connection.js";
+import { env } from "@config/env.js";
+import { channelManager } from "@lib/rabbitmq/channels.js";
+import { connectionManager } from "@lib/rabbitmq/connection.js";
 
 /**
  * Setup RabbitMQ topology (exchanges, queues, bindings).

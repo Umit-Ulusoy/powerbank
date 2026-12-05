@@ -2,9 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Response } from "express";
 import { z } from "zod";
 
-import { AppError } from "../../../src/errors/app-error.js";
-import { logger } from "../../../src/lib/logger.js";
-import errorHandler from "../../../src/middlewares/error-handler.js";
+import { AppError } from "@errors/app-error.js";
+import { logger } from "@lib/logger.js";
+import errorHandler from "@middlewares/error-handler.js";
 
 vi.mock("../../../src/lib/logger.js", () => ({
   logger: {

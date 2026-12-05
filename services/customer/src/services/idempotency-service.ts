@@ -1,8 +1,8 @@
 
 import { createHash } from "node:crypto";
 
-import { Prisma } from "../generated/prisma/client.js";
-import { prisma } from "../lib/prisma.js";
+import { Prisma } from "@/generated/prisma/client.js";
+import { prisma } from "@lib/prisma.js";
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_EXPIRED_KEY_RETRIES = 3;

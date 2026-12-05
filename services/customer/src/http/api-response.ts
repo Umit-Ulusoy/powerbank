@@ -1,4 +1,4 @@
-import { getCorrelationId } from "../lib/request-context.js";
+import { getCorrelationId } from "@lib/request-context.js";
 
 export type ApiMeta = {
   correlationId?: string;

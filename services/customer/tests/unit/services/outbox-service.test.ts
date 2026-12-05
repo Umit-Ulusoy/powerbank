@@ -1,8 +1,8 @@
 
 import { describe, expect, it, vi } from "vitest";
-import { Prisma } from "../../../src/generated/prisma/client.js";
-import { requestContext } from "../../../src/lib/request-context.js";
-import { saveOutboxEvent } from "../../../src/services/outbox-service.js";
+import { Prisma } from "@/generated/prisma/client.js";
+import { requestContext } from "@lib/request-context.js";
+import { saveOutboxEvent } from "@services/outbox-service.js";
 
 const validInput = {
   aggregateId: "customer-123",

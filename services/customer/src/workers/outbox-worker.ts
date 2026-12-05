@@ -2,15 +2,15 @@
 import { randomUUID } from "crypto";
 import type { ConfirmChannel } from "amqplib/callback_api";
 
-import type { OutboxEvent } from "../generated/prisma/client.js";
-import { env } from "../config/env.js";
-import { logger } from "../lib/logger.js";
-import { channelManager } from "../lib/rabbitmq/channels.js";
+import type { OutboxEvent } from "@/generated/prisma/client.js";
+import { env } from "@config/env.js";
+import { logger } from "@lib/logger.js";
+import { channelManager } from "@lib/rabbitmq/channels.js";
 import {
   claimAvailableEvents,
   markAsPublished,
   markAsFailed,
-} from "../services/outbox-service.js";
+} from "@services/outbox-service.js";
 
 type WorkerState = "idle" | "running" | "stopping" | "stopped";
 
