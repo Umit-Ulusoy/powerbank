@@ -1,3 +1,4 @@
+
 import "dotenv/config";
 import { z } from "zod";
 
@@ -72,6 +73,17 @@ const envSchema = z.object({
     .min(1000)
     .max(3600000)
     .default(60000),
+
+  CORS_ORIGINS: z
+    .string()
+    .default("")
+    .transform((value) =>
+      value
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+    )
+    .pipe(z.array(z.string().url())),
 });
 
 const parsedEnv = envSchema.safeParse(process.env);
