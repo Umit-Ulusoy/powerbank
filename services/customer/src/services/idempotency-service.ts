@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 
 import { Prisma } from "@/generated/prisma/client.js";
+import { AppError } from "@errors/app-error.js";
 import { prisma } from "@lib/prisma.js";
 
 const DEFAULT_TTL_MS = 24 * 60 * 60 * 1000;
@@ -33,12 +34,13 @@ type IdempotentOperation<T extends Prisma.InputJsonObject> = (
  * Thrown when an existing idempotency key is reused
  * with a different request payload.
  */
-export class IdempotencyKeyReuseError extends Error {
-  readonly code = "IDEMPOTENCY_KEY_REUSED";
-  readonly statusCode = 409;
-
+export class IdempotencyKeyReuseError extends AppError {
   constructor() {
-    super("The idempotency key has already been used with a different request.");
+    super(
+      "The idempotency key has already been used with a different request.",
+      409,
+      "IDEMPOTENCY_KEY_REUSED",
+    );
     this.name = "IdempotencyKeyReuseError";
   }
 }
@@ -47,12 +49,13 @@ export class IdempotencyKeyReuseError extends Error {
  * Thrown when a committed idempotency record
  * is unexpectedly found in PROCESSING state.
  */
-export class IdempotencyRequestInProgressError extends Error {
-  readonly code = "IDEMPOTENCY_REQUEST_IN_PROGRESS";
-  readonly statusCode = 409;
-
+export class IdempotencyRequestInProgressError extends AppError {
   constructor() {
-    super("A request with this idempotency key is currently being processed.");
+    super(
+      "A request with this idempotency key is currently being processed.",
+      409,
+      "IDEMPOTENCY_REQUEST_IN_PROGRESS",
+    );
     this.name = "IdempotencyRequestInProgressError";
   }
 }

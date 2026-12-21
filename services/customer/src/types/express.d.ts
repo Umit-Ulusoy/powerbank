@@ -4,6 +4,7 @@ declare global {
       validated?: {
         body?: unknown;
         query?: unknown;
+        params?: unknown;
       };
     }
   }

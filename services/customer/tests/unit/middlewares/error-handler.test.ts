@@ -5,6 +5,10 @@ import { z } from "zod";
 import { AppError } from "@errors/app-error.js";
 import { logger } from "@lib/logger.js";
 import errorHandler from "@middlewares/error-handler.js";
+import {
+  IdempotencyKeyReuseError,
+  IdempotencyRequestInProgressError,
+} from "@services/idempotency-service.js";
 
 vi.mock("../../../src/lib/logger.js", () => ({
   logger: {
@@ -191,6 +195,43 @@ describe("Error Handler", () => {
 
       expect(logger.error).toHaveBeenCalledOnce();
       expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it("should map idempotency conflict errors to 409 responses", () => {
+      invokeHandler(new IdempotencyKeyReuseError());
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: {
+            code: "IDEMPOTENCY_KEY_REUSED",
+            message:
+              "The idempotency key has already been used with a different request.",
+            details: null,
+          },
+        }),
+      );
+
+      vi.clearAllMocks();
+
+      invokeHandler(new IdempotencyRequestInProgressError());
+
+      expect(res.status).toHaveBeenCalledWith(409);
+      expect(res.json).toHaveBeenCalledWith(
+        expect.objectContaining({
+          success: false,
+          error: {
+            code: "IDEMPOTENCY_REQUEST_IN_PROGRESS",
+            message:
+              "A request with this idempotency key is currently being processed.",
+            details: null,
+          },
+        }),
+      );
+
+      expect(logger.warn).toHaveBeenCalledOnce();
+      expect(logger.error).not.toHaveBeenCalled();
     });
   });
 

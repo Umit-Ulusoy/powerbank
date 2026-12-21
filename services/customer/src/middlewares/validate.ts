@@ -4,6 +4,7 @@ import type { ZodType } from "zod";
 type SchemaWithOptionalRequest = {
   body?: ZodType;
   query?: ZodType;
+  params?: ZodType;
 };
 
 export const validate = (schema: SchemaWithOptionalRequest): RequestHandler => {
@@ -12,6 +13,7 @@ export const validate = (schema: SchemaWithOptionalRequest): RequestHandler => {
       const validated: {
         body?: unknown;
         query?: unknown;
+        params?: unknown;
       } = {};
 
       if (schema.body) {
@@ -32,6 +34,16 @@ export const validate = (schema: SchemaWithOptionalRequest): RequestHandler => {
         }
 
         validated.query = result.data;
+      }
+
+      if (schema.params) {
+        const result = await schema.params.safeParseAsync(req.params);
+
+        if (!result.success) {
+          return next(result.error);
+        }
+
+        validated.params = result.data;
       }
 
       req.validated = validated;

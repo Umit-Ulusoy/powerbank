@@ -6,10 +6,15 @@ import { describe, expect, it, vi } from "vitest";
 import { validate } from "@middlewares/validate.js";
 
 describe("validate middleware", () => {
-  const createRequest = (body: unknown = {}, query: unknown = {}) =>
+  const createRequest = (
+    body: unknown = {},
+    query: unknown = {},
+    params: unknown = {},
+  ) =>
     ({
       body,
       query,
+      params,
     }) as unknown as Request;
 
   const createResponse = () => ({} as Response);
@@ -104,8 +109,41 @@ describe("validate middleware", () => {
     });
   });
 
+  describe("params validation", () => {
+    it("should validate params and assign transformed data to req.validated.params", async () => {
+      const schema = z.object({
+        id: z.string().trim().uuid(),
+      });
+
+      const id = "550e8400-e29b-41d4-a716-446655440000";
+      const req = createRequest({}, {}, { id: `  ${id}  ` });
+      const next = createNext();
+
+      await validate({ params: schema })(req, createResponse(), next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(next).toHaveBeenCalledWith();
+      expect(req.validated?.params).toEqual({ id });
+    });
+
+    it("should forward ZodError when params validation fails", async () => {
+      const schema = z.object({
+        id: z.string().uuid(),
+      });
+
+      const req = createRequest({}, {}, { id: "not-a-uuid" });
+      const next = createNext();
+
+      await validate({ params: schema })(req, createResponse(), next);
+
+      expect(next).toHaveBeenCalledOnce();
+      expect(next.mock.calls[0][0]).toBeInstanceOf(z.ZodError);
+      expect(req.validated).toBeUndefined();
+    });
+  });
+
   describe("combined validation", () => {
-    it("should validate body and query together", async () => {
+    it("should validate body, query and params together", async () => {
       const bodySchema = z.object({
         name: z.string(),
       });
@@ -114,9 +152,14 @@ describe("validate middleware", () => {
         page: z.coerce.number().int().positive(),
       });
 
+      const paramsSchema = z.object({
+        id: z.string().min(1),
+      });
+
       const req = createRequest(
         { name: "John" },
-        { page: "3" }
+        { page: "3" },
+        { id: "cust-1" },
       );
 
       const next = createNext();
@@ -124,6 +167,7 @@ describe("validate middleware", () => {
       await validate({
         body: bodySchema,
         query: querySchema,
+        params: paramsSchema,
       })(req, createResponse(), next);
 
       expect(next).toHaveBeenCalledOnce();
@@ -135,6 +179,9 @@ describe("validate middleware", () => {
         },
         query: {
           page: 3,
+        },
+        params: {
+          id: "cust-1",
         },
       });
     });
