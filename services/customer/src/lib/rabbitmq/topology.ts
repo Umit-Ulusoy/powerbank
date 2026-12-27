@@ -1,9 +1,11 @@
-
 import type { Channel, Connection } from "amqplib/callback_api";
 
 import { env } from "@config/env.js";
 import { channelManager } from "@lib/rabbitmq/channels.js";
 import { connectionManager } from "@lib/rabbitmq/connection.js";
+
+const CUSTOMER_EVENTS_QUEUE = "customer.events";
+const CUSTOMER_EVENTS_BINDING_KEY = "customer.#";
 
 /**
  * Setup RabbitMQ topology (exchanges, queues, bindings).
@@ -12,7 +14,9 @@ import { connectionManager } from "@lib/rabbitmq/connection.js";
 export async function setupTopology(): Promise<void> {
   console.info("Setting up RabbitMQ topology...");
 
-  await setupExchanges();
+  const channel = await channelManager.getTopologyChannel();
+
+  await setupTopologyWithChannel(channel);
 
   console.info("RabbitMQ topology setup complete");
 }
@@ -24,16 +28,24 @@ export async function setupTopology(): Promise<void> {
 export function registerTopologyRecovery(): void {
   connectionManager.registerTopologySetup(async (connection: Connection) => {
     console.info("Recovering RabbitMQ topology after reconnect...");
+
     await setupTopologyWithConnection(connection);
   });
 }
 
 /**
- * Setup exchanges.
+ * Setup complete topology using the provided channel.
  */
-async function setupExchanges(): Promise<void> {
-  const channel = await channelManager.getTopologyChannel();
+async function setupTopologyWithChannel(channel: Channel): Promise<void> {
+  await assertExchange(channel);
+  await assertQueue(channel);
+  await bindQueue(channel);
+}
 
+/**
+ * Declare the customer events exchange.
+ */
+async function assertExchange(channel: Channel): Promise<void> {
   await new Promise<void>((resolve, reject) => {
     channel.assertExchange(
       env.RABBITMQ_EXCHANGE,
@@ -52,7 +64,58 @@ async function setupExchanges(): Promise<void> {
     );
   });
 
-  console.info(`Exchange '${env.RABBITMQ_EXCHANGE}' asserted successfully`);
+  console.info(
+    `Exchange '${env.RABBITMQ_EXCHANGE}' asserted successfully`
+  );
+}
+
+/**
+ * Declare the customer events queue.
+ */
+async function assertQueue(channel: Channel): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    channel.assertQueue(
+      CUSTOMER_EVENTS_QUEUE,
+      {
+        durable: true,
+        autoDelete: false,
+      },
+      (error) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      }
+    );
+  });
+
+  console.info(`Queue '${CUSTOMER_EVENTS_QUEUE}' asserted successfully`);
+}
+
+/**
+ * Bind the customer events queue to the customer events exchange.
+ */
+async function bindQueue(channel: Channel): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    channel.bindQueue(
+      CUSTOMER_EVENTS_QUEUE,
+      env.RABBITMQ_EXCHANGE,
+      CUSTOMER_EVENTS_BINDING_KEY,
+      {},
+      (error) => {
+        if (error) {
+          reject(error);
+        } else {
+          resolve();
+        }
+      }
+    );
+  });
+
+  console.info(
+    `Queue '${CUSTOMER_EVENTS_QUEUE}' bound with '${CUSTOMER_EVENTS_BINDING_KEY}'`
+  );
 }
 
 /**
@@ -74,27 +137,9 @@ async function setupTopologyWithConnection(
   });
 
   try {
-    await new Promise<void>((resolve, reject) => {
-      channel.assertExchange(
-        env.RABBITMQ_EXCHANGE,
-        "topic",
-        {
-          durable: true,
-          autoDelete: false,
-        },
-        (error) => {
-          if (error) {
-            reject(error);
-          } else {
-            resolve();
-          }
-        }
-      );
-    });
+    await setupTopologyWithChannel(channel);
 
-    console.info(
-      `Exchange '${env.RABBITMQ_EXCHANGE}' recovered successfully after reconnect`
-    );
+    console.info("RabbitMQ topology recovered successfully");
   } finally {
     await new Promise<void>((resolve, reject) => {
       channel.close((error) => {

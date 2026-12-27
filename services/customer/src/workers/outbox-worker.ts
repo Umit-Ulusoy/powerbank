@@ -410,7 +410,7 @@ export class OutboxWorker {
    * Format: {aggregateType}.{eventType}
    */
   private buildRoutingKey(event: OutboxEvent): string {
-    return `${event.aggregateType}.${event.eventType}`;
+    return event.eventType;
   }
 
   /**

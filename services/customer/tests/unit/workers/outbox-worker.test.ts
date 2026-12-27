@@ -1,4 +1,4 @@
-
+﻿
 import {
   afterEach,
   beforeEach,
@@ -111,7 +111,7 @@ function createMockEvent(
     id: "event-123",
     aggregateId: "customer-456",
     aggregateType: "Customer",
-    eventType: "CustomerCreated",
+    eventType: "customer.created",
     eventVersion: 1,
     payload: { name: "John Doe" },
     metadata: null,
@@ -337,10 +337,10 @@ describe("OutboxWorker", () => {
       );
     });
 
-    it("should build the routing key from aggregateType and eventType", async () => {
+    it("should use eventType as the routing key", async () => {
       const event = createMockEvent({
         aggregateType: "Order",
-        eventType: "OrderPlaced",
+        eventType: "order.placed",
       });
 
       claimAvailableEventsMock.mockResolvedValueOnce([event]);
@@ -352,7 +352,7 @@ describe("OutboxWorker", () => {
 
       expect(mockChannel.publish).toHaveBeenCalledWith(
         env.RABBITMQ_EXCHANGE,
-        "Order.OrderPlaced",
+        "order.placed",
         expect.any(Buffer),
         expect.any(Object),
         expect.any(Function),
@@ -399,7 +399,7 @@ describe("OutboxWorker", () => {
 
       expect(mockChannel.publish).toHaveBeenCalledWith(
         env.RABBITMQ_EXCHANGE,
-        "Customer.CustomerCreated",
+        "customer.created",
         expect.any(Buffer),
         expect.objectContaining({
           persistent: true,
