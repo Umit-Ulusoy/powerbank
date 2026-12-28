@@ -9,6 +9,7 @@ import { errorResponse, successResponse } from "@http/api-response.js";
 import { correlationIdMiddleware } from "@middlewares/correlation-id.js";
 import errorHandler from "@middlewares/error-handler.js";
 import { requestLoggerMiddleware } from "@middlewares/request-logger.js";
+import customerRoutes from "@routes/customer-routes.js";
 
 const app = express();
 
@@ -65,6 +66,8 @@ app.use(apiRateLimiter);
 
 // Request body parsing
 app.use(express.json({ limit: "1mb" }));
+
+app.use('/api/v1/customers', customerRoutes);
 
 app.get("/health", (_req, res) => {
   res.status(200).json(
