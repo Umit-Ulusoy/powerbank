@@ -10,6 +10,7 @@ import { correlationIdMiddleware } from "@middlewares/correlation-id.js";
 import errorHandler from "@middlewares/error-handler.js";
 import { requestLoggerMiddleware } from "@middlewares/request-logger.js";
 import customerRoutes from "@routes/customer-routes.js";
+import customerContactRoutes from "@routes/customer-contact-routes.js";
 
 const app = express();
 
@@ -68,6 +69,7 @@ app.use(apiRateLimiter);
 app.use(express.json({ limit: "1mb" }));
 
 app.use('/api/v1/customers', customerRoutes);
+app.use('/api/v1/customers/:customerNumber/contacts', customerContactRoutes);
 
 app.get("/health", (_req, res) => {
   res.status(200).json(
