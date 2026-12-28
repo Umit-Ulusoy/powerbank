@@ -22,6 +22,8 @@
       "@http/*": ["./src/http/*"],
       "@lib/*": ["./src/lib/*"],
       "@helpers/*": ["./src/helpers/*"],
+      "@routes/*": ["./src/routes/*"],
+      "@validations/*": ["./src/validations/*"],
       "@workers/*": ["./src/workers/*"],
       "@/*": ["./src/*"]
     }
