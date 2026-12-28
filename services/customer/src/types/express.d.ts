@@ -6,6 +6,7 @@ declare global {
         query?: unknown;
         params?: unknown;
       };
+      idempotencyKey?: string;
     }
   }
 }
