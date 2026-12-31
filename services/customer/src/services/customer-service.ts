@@ -147,28 +147,16 @@ export async function createCustomer(
   );
 }
 
-export type GetCustomersInput = {
+export type PaginationInput = {
   page?: number;
   limit?: number;
-  status?: "PENDING_VERIFICATION" | "ACTIVE" | "SUSPENDED" | "CLOSED";
 };
 
-const customerInclude = {
-  contacts: {
-    select: {
-      id: true,
-      type: true,
-      value: true,
-      isPrimary: true,
-      verifiedAt: true,
-    },
-  },
-} as const;
+export type GetCustomersInput = PaginationInput & {
+  status?: CustomerStatus;
+};
 
-export async function getCustomers(input: GetCustomersInput = {}) {
-  const page = input.page ?? 1;
-  const limit = input.limit ?? 20;
-
+function resolvePagination({ page = 1, limit = 20 }: PaginationInput) {
   if (
     !Number.isSafeInteger(page) ||
     page < 1 ||
@@ -183,6 +171,47 @@ export async function getCustomers(input: GetCustomersInput = {}) {
     );
   }
 
+  return { page, limit, skip: (page - 1) * limit };
+}
+
+const customerInclude = {
+  contacts: {
+    select: {
+      id: true,
+      type: true,
+      value: true,
+      isPrimary: true,
+      verifiedAt: true,
+    },
+  },
+} as const;
+
+type CustomerWithContacts = Prisma.CustomerGetPayload<{
+  include: typeof customerInclude;
+}>;
+
+function toCustomerDto(customer: CustomerWithContacts) {
+  return {
+    id: customer.id,
+    customerNumber: customer.customerNumber,
+    firstName: customer.firstName,
+    lastName: customer.lastName,
+    status: customer.status,
+    createdAt: customer.createdAt.toISOString(),
+    updatedAt: customer.updatedAt.toISOString(),
+    contacts: customer.contacts.map((contact) => ({
+      id: contact.id,
+      type: contact.type,
+      value: contact.value,
+      isPrimary: contact.isPrimary,
+      verifiedAt: contact.verifiedAt?.toISOString() ?? null,
+    })),
+  };
+}
+
+export async function getCustomers(input: GetCustomersInput = {}) {
+  const { page, limit, skip } = resolvePagination(input);
+
   const where: Prisma.CustomerWhereInput = input.status
     ? { status: input.status }
     : {};
@@ -192,29 +221,14 @@ export async function getCustomers(input: GetCustomersInput = {}) {
       where,
       include: customerInclude,
       orderBy: { createdAt: "desc" },
-      skip: (page - 1) * limit,
+      skip,
       take: limit,
     }),
     prisma.customer.count({ where }),
   ]);
 
   return {
-    customers: customers.map((customer) => ({
-      id: customer.id,
-      customerNumber: customer.customerNumber,
-      firstName: customer.firstName,
-      lastName: customer.lastName,
-      status: customer.status,
-      createdAt: customer.createdAt.toISOString(),
-      updatedAt: customer.updatedAt.toISOString(),
-      contacts: customer.contacts.map((contact) => ({
-        id: contact.id,
-        type: contact.type,
-        value: contact.value,
-        isPrimary: contact.isPrimary,
-        verifiedAt: contact.verifiedAt?.toISOString() ?? null,
-      })),
-    })),
+    customers: customers.map(toCustomerDto),
     pagination: {
       page,
       limit,
@@ -236,21 +250,54 @@ export async function getCustomerByCustomerNumber(
     throw new ResourceNotFoundError("Customer", "CUSTOMER_NOT_FOUND");
   }
 
+  return toCustomerDto(customer);
+}
+
+export async function getCustomerStatusHistory(
+  customerNumber: string,
+  filter: PaginationInput = {},
+) {
+  const { page, limit, skip } = resolvePagination(filter);
+
+  const customer = await prisma.customer.findUnique({
+    where: { customerNumber },
+    select: { id: true },
+  });
+
+  if (!customer) {
+    throw new ResourceNotFoundError("Customer", "CUSTOMER_NOT_FOUND");
+  }
+
+  const where: Prisma.CustomerStatusHistoryWhereInput = {
+    customerId: customer.id,
+  };
+
+  const [items, total] = await Promise.all([
+    prisma.customerStatusHistory.findMany({
+      where,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      skip,
+      take: limit,
+    }),
+    prisma.customerStatusHistory.count({ where }),
+  ]);
+
   return {
-    id: customer.id,
-    customerNumber: customer.customerNumber,
-    firstName: customer.firstName,
-    lastName: customer.lastName,
-    status: customer.status,
-    createdAt: customer.createdAt.toISOString(),
-    updatedAt: customer.updatedAt.toISOString(),
-    contacts: customer.contacts.map((contact) => ({
-      id: contact.id,
-      type: contact.type,
-      value: contact.value,
-      isPrimary: contact.isPrimary,
-      verifiedAt: contact.verifiedAt?.toISOString() ?? null,
+    history: items.map((item) => ({
+      id: item.id,
+      previousStatus: item.previousStatus,
+      newStatus: item.newStatus,
+      reasonCode: item.reasonCode,
+      actorType: item.actorType,
+      actorId: item.actorId,
+      createdAt: item.createdAt.toISOString(),
     })),
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
   };
 }
 
