@@ -14,7 +14,7 @@ import { prisma } from "@lib/prisma.js";
 import {
   activateCustomer,
   createCustomer,
-  deactivateCustomer,
+  suspendCustomer,
   deleteCustomer,
   getCustomerByCustomerNumber,
   getCustomers,
@@ -743,7 +743,7 @@ it("should rollback all customer writes when contact creation fails", async () =
     });
   });
 
-  describe("deactivateCustomer", () => {
+  describe("suspendCustomer", () => {
     it("should transition an ACTIVE customer to SUSPENDED", async () => {
       const created = await createTestCustomer();
 
@@ -756,7 +756,7 @@ it("should rollback all customer writes when contact creation fails", async () =
         },
       });
 
-      const result = await deactivateCustomer(
+      const result = await suspendCustomer(
         created.customer.customerNumber,
         createIdempotencyKey(),
       );
@@ -783,13 +783,13 @@ it("should rollback all customer writes when contact creation fails", async () =
       expect(history).toMatchObject({
         previousStatus: "ACTIVE",
         newStatus: "SUSPENDED",
-        reasonCode: "CUSTOMER_DEACTIVATED",
+        reasonCode: "CUSTOMER_SUSPENDED",
       });
 
       const event = await prisma.outboxEvent.findFirst({
         where: {
           aggregateId: created.customer.id,
-          eventType: "customer.deactivated",
+          eventType: "customer.suspended",
         },
       });
 
@@ -809,7 +809,7 @@ it("should rollback all customer writes when contact creation fails", async () =
       });
 
       await expect(
-        deactivateCustomer(
+        suspendCustomer(
           created.customer.customerNumber,
           createIdempotencyKey(),
         ),
@@ -832,7 +832,7 @@ it("should rollback all customer writes when contact creation fails", async () =
       });
 
       await expect(
-        deactivateCustomer(
+        suspendCustomer(
           created.customer.customerNumber,
           createIdempotencyKey(),
         ),

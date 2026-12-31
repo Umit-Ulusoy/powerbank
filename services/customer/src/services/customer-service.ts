@@ -1,5 +1,6 @@
+import { Prisma, type CustomerStatus } from "@/generated/prisma/client.js";
 
-import { Prisma } from "@/generated/prisma/client.js";
+import { CUSTOMER_STATUS_TRANSITIONS } from "@constants/customer-status-transitions.js";
 
 import { AppError } from "@errors/app-error.js";
 import { ResourceConflictError } from "@errors/resource-conflict-error.js";
@@ -339,17 +340,34 @@ export async function updateCustomer(
   );
 }
 
-async function changeCustomerStatus(
-  customerNumber: string,
-  expectedStatus: "ACTIVE" | "SUSPENDED",
-  newStatus: "ACTIVE" | "SUSPENDED",
-  eventType: "customer.activated" | "customer.deactivated",
-  reasonCode: "CUSTOMER_ACTIVATED" | "CUSTOMER_DEACTIVATED",
-  idempotencyKey: string,
-) {
+type ChangeCustomerStatusInput = {
+  customerNumber: string;
+  newStatus: CustomerStatus;
+  allowedFrom: readonly CustomerStatus[];
+  eventType:
+    | "customer.activated"
+    | "customer.deactivated"
+    | "customer.closed";
+  reasonCode:
+    | "CUSTOMER_ACTIVATED"
+    | "CUSTOMER_DEACTIVATED"
+    | "CUSTOMER_CLOSED";
+  scope: string;
+  idempotencyKey: string;
+};
+
+async function changeCustomerStatus({
+  customerNumber,
+  newStatus,
+  allowedFrom,
+  eventType,
+  reasonCode,
+  scope,
+  idempotencyKey,
+}: ChangeCustomerStatusInput) {
   return executeIdempotently<Prisma.InputJsonObject>(
     {
-      scope: `POST:/v1/customers/${customerNumber}/${newStatus.toLowerCase()}`,
+      scope,
       idempotencyKey,
       payload: { customerNumber, newStatus },
     },
@@ -362,23 +380,41 @@ async function changeCustomerStatus(
         throw new ResourceNotFoundError("Customer", "CUSTOMER_NOT_FOUND");
       }
 
-      if (existingCustomer.status !== expectedStatus) {
-        throw new ResourceConflictError(
-          `Customer must be ${expectedStatus}`,
-          undefined,
+      const previousStatus = existingCustomer.status;
+
+      if (
+        !allowedFrom.includes(previousStatus) ||
+        !CUSTOMER_STATUS_TRANSITIONS[previousStatus].includes(newStatus)
+      ) {
+        throw new AppError(
+          `Cannot change status from ${previousStatus} to ${newStatus}.`,
+          409,
           "INVALID_CUSTOMER_STATUS_TRANSITION",
         );
       }
 
-      const customer = await tx.customer.update({
-        where: { id: existingCustomer.id },
+      // Statü arada değiştiyse hiçbir satır güncellenmez.
+      const { count } = await tx.customer.updateMany({
+        where: { id: existingCustomer.id, status: previousStatus },
         data: { status: newStatus },
+      });
+
+      if (count !== 1) {
+        throw new AppError(
+          "Customer status was changed concurrently.",
+          409,
+          "CUSTOMER_STATUS_CONFLICT",
+        );
+      }
+
+      const customer = await tx.customer.findUniqueOrThrow({
+        where: { id: existingCustomer.id },
       });
 
       await tx.customerStatusHistory.create({
         data: {
           customerId: customer.id,
-          previousStatus: existingCustomer.status,
+          previousStatus,
           newStatus,
           reasonCode,
           actorType: "SYSTEM",
@@ -394,7 +430,7 @@ async function changeCustomerStatus(
         payload: {
           customerId: customer.id,
           customerNumber: customer.customerNumber,
-          previousStatus: existingCustomer.status,
+          previousStatus,
           newStatus,
           updatedAt: customer.updatedAt.toISOString(),
         },
@@ -421,28 +457,30 @@ export async function activateCustomer(
   customerNumber: string,
   idempotencyKey: string,
 ) {
-  return changeCustomerStatus(
+  return changeCustomerStatus({
     customerNumber,
-    "SUSPENDED",
-    "ACTIVE",
-    "customer.activated",
-    "CUSTOMER_ACTIVATED",
+    newStatus: "ACTIVE",
+    allowedFrom: ["SUSPENDED"],
+    eventType: "customer.activated",
+    reasonCode: "CUSTOMER_ACTIVATED",
+    scope: `POST:/v1/customers/${customerNumber}/active`,
     idempotencyKey,
-  );
+  });
 }
 
 export async function deactivateCustomer(
   customerNumber: string,
   idempotencyKey: string,
 ) {
-  return changeCustomerStatus(
+  return changeCustomerStatus({
     customerNumber,
-    "ACTIVE",
-    "SUSPENDED",
-    "customer.deactivated",
-    "CUSTOMER_DEACTIVATED",
+    newStatus: "SUSPENDED",
+    allowedFrom: ["ACTIVE"],
+    eventType: "customer.deactivated",
+    reasonCode: "CUSTOMER_DEACTIVATED",
+    scope: `POST:/v1/customers/${customerNumber}/suspended`,
     idempotencyKey,
-  );
+  });
 }
 
 export async function deleteCustomer(

@@ -6,7 +6,7 @@ import {
   getCustomerByCustomerNumberController,
   updateCustomerController,
   activateCustomerController,
-  deactivateCustomerController,
+  suspendCustomerController,
   deleteCustomerController,
 } from "@controllers/customer-controller.js";
 
@@ -60,12 +60,12 @@ router.post(
   activateCustomerController,
 );
 
-// Deactivate
+// Suspend
 router.post(
-  "/:customerNumber/deactivate",
+  "/:customerNumber/suspend",
   validate(customerNumberParamsSchema),
   requireIdempotencyKey,
-  deactivateCustomerController,
+  suspendCustomerController,
 );
 
 // Delete

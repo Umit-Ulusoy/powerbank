@@ -9,7 +9,7 @@ import {
   getCustomerByCustomerNumber,
   updateCustomer,
   activateCustomer,
-  deactivateCustomer,
+  suspendCustomer,
   deleteCustomer,
   type CreateCustomerInput,
   type GetCustomersInput,
@@ -127,7 +127,7 @@ export async function activateCustomerController(
   }
 }
 
-export async function deactivateCustomerController(
+export async function suspendCustomerController(
   req: Request,
   res: Response,
   next: NextFunction,
@@ -136,7 +136,7 @@ export async function deactivateCustomerController(
     const customerNumber = getCustomerNumber(req);
     const idempotencyKey = req.idempotencyKey as string;
 
-    const result = await deactivateCustomer(
+    const result = await suspendCustomer(
       customerNumber,
       idempotencyKey,
     );
