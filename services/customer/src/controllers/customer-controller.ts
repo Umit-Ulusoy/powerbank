@@ -7,6 +7,7 @@ import {
   createCustomer,
   getCustomers,
   getCustomerByCustomerNumber,
+  getCustomerStatusHistory,
   updateCustomer,
   activateCustomer,
   suspendCustomer,
@@ -14,6 +15,7 @@ import {
   type CreateCustomerInput,
   type GetCustomersInput,
   type UpdateCustomerInput,
+  type PaginationInput,
 } from "@services/customer-service.js";
 
 function getCustomerNumber(req: Request): string {
@@ -74,6 +76,23 @@ export async function getCustomerByCustomerNumberController(
     const customerNumber = getCustomerNumber(req);
 
     const result = await getCustomerByCustomerNumber(customerNumber);
+
+    return res.status(200).json(successResponse(result));
+  } catch (error) {
+    next(error);
+  }
+}
+
+export async function getCustomerStatusHistoryController(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const customerNumber = getCustomerNumber(req);
+    const query = req.validated?.query as PaginationInput | undefined;
+
+    const result = await getCustomerStatusHistory(customerNumber, query);
 
     return res.status(200).json(successResponse(result));
   } catch (error) {

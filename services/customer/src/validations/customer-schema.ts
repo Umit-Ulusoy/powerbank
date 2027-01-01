@@ -61,6 +61,21 @@ export const customerNumberParamsSchema = {
     .strict(),
 };
 
+export const getStatusHistorySchema = {
+  params: z
+    .object({
+      customerNumber: customerNumberSchema,
+    })
+    .strict(),
+
+  query: z
+    .object({
+      page: z.coerce.number().int().min(1).default(1),
+      limit: z.coerce.number().int().min(1).max(100).default(20),
+    })
+    .strict(),
+};
+
 export const updateCustomerSchema = {
   params: z
     .object({

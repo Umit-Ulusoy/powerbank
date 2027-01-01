@@ -4,6 +4,7 @@ import {
   createCustomerController,
   getCustomersController,
   getCustomerByCustomerNumberController,
+  getCustomerStatusHistoryController,
   updateCustomerController,
   activateCustomerController,
   suspendCustomerController,
@@ -17,6 +18,7 @@ import {
   createCustomerSchema,
   getCustomersSchema,
   customerNumberParamsSchema,
+  getStatusHistorySchema,
   updateCustomerSchema,
 } from "@validations/customer-schema.js";
 
@@ -42,6 +44,13 @@ router.get(
   "/:customerNumber",
   validate(customerNumberParamsSchema),
   getCustomerByCustomerNumberController,
+);
+
+// Get status history
+router.get(
+  "/:customerNumber/status-history",
+  validate(getStatusHistorySchema),
+  getCustomerStatusHistoryController,
 );
 
 // Update

@@ -17,6 +17,7 @@ import {
   createCustomer,
   suspendCustomer,
   getCustomerByCustomerNumber,
+  getCustomerStatusHistory,
   getCustomers,
   updateCustomer,
   type CreateCustomerInput,
@@ -839,6 +840,165 @@ it("should rollback all customer writes when contact creation fails", async () =
       ).rejects.toMatchObject({
         statusCode: 409,
         code: "INVALID_CUSTOMER_STATUS_TRANSITION",
+      });
+    });
+  });
+
+  describe("getCustomerStatusHistory", () => {
+    it("should return the initial PENDING_VERIFICATION history entry", async () => {
+      const created = await createTestCustomer();
+
+      const result = await getCustomerStatusHistory(
+        created.customer.customerNumber,
+      );
+
+      expect(result.history).toHaveLength(1);
+      expect(result.history[0]).toMatchObject({
+        previousStatus: null,
+        newStatus: "PENDING_VERIFICATION",
+        reasonCode: "CUSTOMER_REGISTERED",
+        actorType: "SYSTEM",
+      });
+    });
+
+    it("should return history entries in descending order", async () => {
+      const created = await createTestCustomer();
+
+      // Set status to ACTIVE directly — no service exists for this transition.
+      // This does not write a history entry.
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "ACTIVE" },
+      });
+
+      await suspendCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      const result = await getCustomerStatusHistory(
+        created.customer.customerNumber,
+      );
+
+      // Service orders by createdAt DESC, id DESC.
+      // Most recent entry must come first.
+      expect(result.history.length).toBeGreaterThanOrEqual(2);
+
+      const newStatuses = result.history.map((h) => h.newStatus);
+
+      expect(newStatuses[0]).toBe("SUSPENDED");
+      expect(newStatuses[newStatuses.length - 1]).toBe(
+        "PENDING_VERIFICATION",
+      );
+    });
+
+    it("should accumulate history entries across multiple transitions", async () => {
+      const created = await createTestCustomer();
+
+      // PENDING_VERIFICATION → ACTIVE (via direct DB update, no history entry needed
+      // since activateCustomer requires SUSPENDED as source)
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "ACTIVE" },
+      });
+
+      // ACTIVE → SUSPENDED via service (writes history)
+      await suspendCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      // SUSPENDED → ACTIVE via service (writes history)
+      await activateCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      const result = await getCustomerStatusHistory(
+        created.customer.customerNumber,
+      );
+
+      // 1 from createCustomer + 1 from suspendCustomer + 1 from activateCustomer
+      expect(result.history).toHaveLength(3);
+
+      const newStatuses = result.history.map((h) => h.newStatus);
+
+      // Descending order: most recent first
+      expect(newStatuses[0]).toBe("ACTIVE");
+      expect(newStatuses[1]).toBe("SUSPENDED");
+      expect(newStatuses[2]).toBe("PENDING_VERIFICATION");
+    });
+
+    it("should paginate history entries correctly", async () => {
+      const created = await createTestCustomer();
+
+      // Set status to ACTIVE directly — no service exists for this transition.
+      // This does not write a history entry.
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "ACTIVE" },
+      });
+
+      await suspendCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      await activateCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      // 3 entries: createCustomer (PENDING_VERIFICATION), suspendCustomer (SUSPENDED),
+      // activateCustomer (ACTIVE). The direct DB update above does not write history.
+      const page1 = await getCustomerStatusHistory(
+        created.customer.customerNumber,
+        { page: 1, limit: 2 },
+      );
+
+      const page2 = await getCustomerStatusHistory(
+        created.customer.customerNumber,
+        { page: 2, limit: 2 },
+      );
+
+      expect(page1.history).toHaveLength(2);
+      expect(page1.pagination.page).toBe(1);
+      expect(page1.pagination.limit).toBe(2);
+      expect(page1.pagination.total).toBe(3);
+      expect(page1.pagination.totalPages).toBe(2);
+
+      expect(page2.history).toHaveLength(1);
+      expect(page2.pagination.page).toBe(2);
+
+      // Pages must not overlap — IDs must be distinct across pages.
+      const page1Ids = page1.history.map((h) => h.id);
+      const page2Ids = page2.history.map((h) => h.id);
+      const allIds = [...page1Ids, ...page2Ids];
+
+      expect(new Set(allIds).size).toBe(allIds.length);
+    });
+
+    it("should throw 404 when customer does not exist", async () => {
+      await expect(
+        getCustomerStatusHistory(
+          `CUS${randomUUID().replace(/\D/g, "").slice(0, 17)}`,
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 404,
+        code: "CUSTOMER_NOT_FOUND",
+      });
+    });
+
+    it("should reject invalid pagination parameters", async () => {
+      const created = await createTestCustomer();
+
+      await expect(
+        getCustomerStatusHistory(created.customer.customerNumber, {
+          page: 0,
+        }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        code: "INVALID_PAGINATION",
       });
     });
   });
