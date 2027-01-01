@@ -334,16 +334,8 @@ export async function updateCustomer(
         throw new ResourceNotFoundError("Customer", "CUSTOMER_NOT_FOUND");
       }
 
-      if (existingCustomer.status === "CLOSED") {
-        throw new ResourceConflictError(
-          "Closed customer",
-          undefined,
-          "CUSTOMER_CLOSED",
-        );
-      }
-
-      const customer = await tx.customer.update({
-        where: { id: existingCustomer.id },
+      const { count } = await tx.customer.updateMany({
+        where: { id: existingCustomer.id, status: { not: "CLOSED" } },
         data: {
           ...(input.firstName !== undefined && {
             firstName: input.firstName,
@@ -353,6 +345,18 @@ export async function updateCustomer(
           }),
           updatedAt: new Date(),
         },
+      });
+
+      if (count !== 1) {
+        throw new ResourceConflictError(
+          "Closed customer",
+          undefined,
+          "CUSTOMER_CLOSED",
+        );
+      }
+
+      const customer = await tx.customer.findUniqueOrThrow({
+        where: { id: existingCustomer.id },
       });
 
       await saveOutboxEvent(tx, {
@@ -393,11 +397,11 @@ type ChangeCustomerStatusInput = {
   allowedFrom: readonly CustomerStatus[];
   eventType:
     | "customer.activated"
-    | "customer.deactivated"
+    | "customer.suspended"
     | "customer.closed";
   reasonCode:
     | "CUSTOMER_ACTIVATED"
-    | "CUSTOMER_DEACTIVATED"
+    | "CUSTOMER_SUSPENDED"
     | "CUSTOMER_CLOSED";
   scope: string;
   idempotencyKey: string;
@@ -440,7 +444,6 @@ async function changeCustomerStatus({
         );
       }
 
-      // Statü arada değiştiyse hiçbir satır güncellenmez.
       const { count } = await tx.customer.updateMany({
         where: { id: existingCustomer.id, status: previousStatus },
         data: { status: newStatus },
@@ -510,12 +513,12 @@ export async function activateCustomer(
     allowedFrom: ["SUSPENDED"],
     eventType: "customer.activated",
     reasonCode: "CUSTOMER_ACTIVATED",
-    scope: `POST:/v1/customers/${customerNumber}/active`,
+    scope: `POST:/v1/customers/${customerNumber}/activate`,
     idempotencyKey,
   });
 }
 
-export async function deactivateCustomer(
+export async function suspendCustomer(
   customerNumber: string,
   idempotencyKey: string,
 ) {
@@ -523,70 +526,24 @@ export async function deactivateCustomer(
     customerNumber,
     newStatus: "SUSPENDED",
     allowedFrom: ["ACTIVE"],
-    eventType: "customer.deactivated",
-    reasonCode: "CUSTOMER_DEACTIVATED",
-    scope: `POST:/v1/customers/${customerNumber}/suspended`,
+    eventType: "customer.suspended",
+    reasonCode: "CUSTOMER_SUSPENDED",
+    scope: `POST:/v1/customers/${customerNumber}/suspend`,
     idempotencyKey,
   });
 }
 
-export async function deleteCustomer(
+export async function closeCustomer(
   customerNumber: string,
   idempotencyKey: string,
 ) {
-  return executeIdempotently<Prisma.InputJsonObject>(
-    {
-      scope: `DELETE:/v1/customers/${customerNumber}`,
-      idempotencyKey,
-      payload: { customerNumber },
-    },
-    async (tx) => {
-      const customer = await tx.customer.findUnique({
-        where: { customerNumber },
-      });
-
-      if (!customer) {
-        throw new ResourceNotFoundError("Customer", "CUSTOMER_NOT_FOUND");
-      }
-
-      const deletedAt = new Date();
-
-      await saveOutboxEvent(tx, {
-        aggregateId: customer.id,
-        aggregateType: "Customer",
-        eventType: "customer.deleted",
-        eventVersion: 1,
-        payload: {
-          customerId: customer.id,
-          customerNumber: customer.customerNumber,
-          deletedAt: deletedAt.toISOString(),
-        },
-      });
-
-      await tx.customerContact.deleteMany({
-        where: { customerId: customer.id },
-      });
-
-      await tx.customerStatusHistory.deleteMany({
-        where: { customerId: customer.id },
-      });
-
-      await tx.customer.delete({
-        where: { id: customer.id },
-      });
-
-      const body: Prisma.InputJsonObject = {
-        customer: {
-          id: customer.id,
-          customerNumber: customer.customerNumber,
-          deletedAt: deletedAt.toISOString(),
-        },
-      };
-
-      return {
-        statusCode: 200,
-        body,
-      };
-    },
-  );
+  return changeCustomerStatus({
+    customerNumber,
+    newStatus: "CLOSED",
+    allowedFrom: ["PENDING_VERIFICATION", "ACTIVE", "SUSPENDED"],
+    eventType: "customer.closed",
+    reasonCode: "CUSTOMER_CLOSED",
+    scope: `POST:/v1/customers/${customerNumber}/close`,
+    idempotencyKey,
+  });
 }

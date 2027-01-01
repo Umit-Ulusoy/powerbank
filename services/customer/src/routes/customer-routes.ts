@@ -7,7 +7,7 @@ import {
   updateCustomerController,
   activateCustomerController,
   suspendCustomerController,
-  deleteCustomerController,
+  closeCustomerController,
 } from "@controllers/customer-controller.js";
 
 import { validate } from "@middlewares/validate.js";
@@ -68,12 +68,12 @@ router.post(
   suspendCustomerController,
 );
 
-// Delete
-router.delete(
-  "/:customerNumber",
+// Close
+router.post(
+  "/:customerNumber/close",
   validate(customerNumberParamsSchema),
   requireIdempotencyKey,
-  deleteCustomerController,
+  closeCustomerController,
 );
 
 export default router;

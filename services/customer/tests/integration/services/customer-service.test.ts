@@ -13,9 +13,9 @@ import { prisma } from "@lib/prisma.js";
 
 import {
   activateCustomer,
+  closeCustomer,
   createCustomer,
   suspendCustomer,
-  deleteCustomer,
   getCustomerByCustomerNumber,
   getCustomers,
   updateCustomer,
@@ -843,11 +843,11 @@ it("should rollback all customer writes when contact creation fails", async () =
     });
   });
 
-  describe("deleteCustomer", () => {
-    it("should delete the customer and its dependent records", async () => {
+  describe("closeCustomer", () => {
+    it("should transition the customer to CLOSED status", async () => {
       const created = await createTestCustomer();
 
-      const result = await deleteCustomer(
+      const result = await closeCustomer(
         created.customer.customerNumber,
         createIdempotencyKey(),
       );
@@ -855,32 +855,56 @@ it("should rollback all customer writes when contact creation fails", async () =
       expect(result.statusCode).toBe(200);
 
       const customer = await prisma.customer.findUnique({
-        where: {
-          id: created.customer.id,
-        },
+        where: { id: created.customer.id },
       });
 
+      expect(customer).not.toBeNull();
+      expect(customer?.status).toBe("CLOSED");
+    });
+
+    it("should preserve contacts and status history after closing", async () => {
+      const created = await createTestCustomer();
+
+      await closeCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
       const contacts = await prisma.customerContact.count({
-        where: {
-          customerId: created.customer.id,
-        },
+        where: { customerId: created.customer.id },
       });
 
       const history = await prisma.customerStatusHistory.count({
-        where: {
-          customerId: created.customer.id,
-        },
+        where: { customerId: created.customer.id },
       });
 
-      expect(customer).toBeNull();
-      expect(contacts).toBe(0);
-      expect(history).toBe(0);
+      expect(contacts).toBeGreaterThan(0);
+      expect(history).toBeGreaterThan(0);
     });
 
-    it("should persist the deletion event", async () => {
+    it("should write a status history record with CUSTOMER_CLOSED reason", async () => {
       const created = await createTestCustomer();
 
-      await deleteCustomer(
+      await closeCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      const history = await prisma.customerStatusHistory.findFirst({
+        where: { customerId: created.customer.id },
+        orderBy: { createdAt: "desc" },
+      });
+
+      expect(history).toMatchObject({
+        newStatus: "CLOSED",
+        reasonCode: "CUSTOMER_CLOSED",
+      });
+    });
+
+    it("should persist a customer.closed outbox event", async () => {
+      const created = await createTestCustomer();
+
+      await closeCustomer(
         created.customer.customerNumber,
         createIdempotencyKey(),
       );
@@ -888,21 +912,101 @@ it("should rollback all customer writes when contact creation fails", async () =
       const event = await prisma.outboxEvent.findFirst({
         where: {
           aggregateId: created.customer.id,
-          eventType: "customer.deleted",
+          eventType: "customer.closed",
         },
       });
 
       expect(event).not.toBeNull();
-
       expect(event?.payload).toMatchObject({
         customerId: created.customer.id,
         customerNumber: created.customer.customerNumber,
+        newStatus: "CLOSED",
+      });
+    });
+
+    it("should close a PENDING_VERIFICATION customer", async () => {
+      const created = await createTestCustomer();
+
+      const result = await closeCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      expect(result.statusCode).toBe(200);
+
+      const customer = await prisma.customer.findUnique({
+        where: { id: created.customer.id },
+      });
+
+      expect(customer?.status).toBe("CLOSED");
+    });
+
+    it("should close an ACTIVE customer", async () => {
+      const created = await createTestCustomer();
+
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "ACTIVE" },
+      });
+
+      const result = await closeCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      expect(result.statusCode).toBe(200);
+
+      const customer = await prisma.customer.findUnique({
+        where: { id: created.customer.id },
+      });
+
+      expect(customer?.status).toBe("CLOSED");
+    });
+
+    it("should close a SUSPENDED customer", async () => {
+      const created = await createTestCustomer();
+
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "SUSPENDED" },
+      });
+
+      const result = await closeCustomer(
+        created.customer.customerNumber,
+        createIdempotencyKey(),
+      );
+
+      expect(result.statusCode).toBe(200);
+
+      const customer = await prisma.customer.findUnique({
+        where: { id: created.customer.id },
+      });
+
+      expect(customer?.status).toBe("CLOSED");
+    });
+
+    it("should reject closing an already CLOSED customer", async () => {
+      const created = await createTestCustomer();
+
+      await prisma.customer.update({
+        where: { id: created.customer.id },
+        data: { status: "CLOSED" },
+      });
+
+      await expect(
+        closeCustomer(
+          created.customer.customerNumber,
+          createIdempotencyKey(),
+        ),
+      ).rejects.toMatchObject({
+        statusCode: 409,
+        code: "INVALID_CUSTOMER_STATUS_TRANSITION",
       });
     });
 
     it("should throw 404 when customer does not exist", async () => {
       await expect(
-        deleteCustomer(
+        closeCustomer(
           `CUS${randomUUID().replace(/\D/g, "").slice(0, 17)}`,
           createIdempotencyKey(),
         ),
@@ -912,24 +1016,23 @@ it("should rollback all customer writes when contact creation fails", async () =
       });
     });
 
-    it("should replay a successful deletion request", async () => {
+    it("should replay a successful close request", async () => {
       const created = await createTestCustomer();
 
       const key = createIdempotencyKey();
 
-      const firstResult = await deleteCustomer(
+      const firstResult = await closeCustomer(
         created.customer.customerNumber,
         key,
       );
 
-      const secondResult = await deleteCustomer(
+      const secondResult = await closeCustomer(
         created.customer.customerNumber,
         key,
       );
 
       expect(firstResult.replayed).toBe(false);
       expect(secondResult.replayed).toBe(true);
-
       expect(secondResult.body).toEqual(firstResult.body);
     });
   });
